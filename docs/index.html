@@ -1550,8 +1550,11 @@ $("guestMake").onclick = async () => {
   if (gh === ls.get("sk_gh")) { toast("Tai tavo raktas — draugams sukurk atskirą, tik su Actions teise."); return; }
   const t = await fetch(`${API()}/actions/workflows`, { headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${gh}` } });
   if (!t.ok) { toast(`Draugų raktas netinka (GitHub ${t.status}). Patikrink repozitoriją ir Actions teisę.`, 6000); return; }
-  const repoInfo = await fetch(`${API()}`, { headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${gh}` } }).then(r => r.json()).catch(() => ({}));
-  if (repoInfo.permissions && repoInfo.permissions.push) { toast("Šis raktas turi rašymo teisę į kodą — draugams sukurk raktą tik su Actions ir Contents: Read-only.", 7000); return; }
+  // Ar raktas gali rašyti į kodą? (repo „permissions“ rodo savininko, ne rakto teises.) Tuščias įrašymas:
+  // be teisės GitHub atsako 403/404, su teise — 422 (trūksta duomenų); niekas neįrašoma.
+  const probe = await fetch(`${API()}/contents/docs/.rakto-patikra`, { method: "PUT", headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${gh}`, "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+  if (probe && (probe.status === 422 || probe.ok) &&
+      !confirm("Atrodo, kad šis raktas gali keisti programos kodą (Contents: Read and write). Draugams saugiau raktas su Contents: Read-only.\n\nVis tiek naudoti šį raktą?")) return;
   const oldS = { ...STORE.settings };
   if (!STORE.settings.dataKey) { const b = new Uint8Array(24); crypto.getRandomValues(b); STORE.settings.dataKey = btoa(String.fromCharCode(...b)); }
   STORE.settings.guestPw = makeGuestPw();
