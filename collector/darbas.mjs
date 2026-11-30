@@ -35,11 +35,15 @@ const fmt = n => { const d = new Date(n * 86400000); return `${MON[d.getUTCMonth
 const eur = v => "€" + (v >= 100 ? Math.round(v) : v.toFixed(2).replace(/\.00$/, ""));
 const today = () => Math.floor(Date.now() / 86400000);
 const readEnc = async f => decryptJSON(await readFile(f, "utf8"), PASS);
+// Paieškų rezultatai (visi.enc, r/*.enc) ir užklausos šifruojami duomenų raktu — jį turi ir draugai
+// (svečio režimas). Savininko duomenys (paieskos.enc, sekami.enc, state.enc) — tik SLAPTAZODIS.
+let DKEY = null;
+const dataKey = async () => DKEY ??= ((await loadStore()).settings || {}).dataKey || PASS;
 // Ką šis paleidimas įrašė / ištrynė šakoje „duomenys“ — išsaugojant perkeliami TIK šie failai,
 // kad lygiagrečiai vykstantys paleidimai neperrašytų vienas kito rezultatų.
 const WRITTEN = [], DELETED = [];
-const writeEnc = async (f, obj) => {
-  await mkdir(dirname(f), { recursive: true }); await writeFile(f, await encryptJSON(obj, PASS));
+const writeEnc = async (f, obj, key = PASS) => {
+  await mkdir(dirname(f), { recursive: true }); await writeFile(f, await encryptJSON(obj, key));
   WRITTEN.push(relative(P.out, f).replaceAll("\\", "/"));
 };
 async function saveManifest() {
@@ -54,7 +58,14 @@ async function planas() {
   await mkdir(dirname(P.plan), { recursive: true });
   if (VEIKSMAS === "visi") { console.log("Plati paieška — plano nereikia."); return; }
   if (VEIKSMAS === "kryptis") {
-    const req = await decryptJSON(process.env.UZKLAUSA, PASS);
+    let req;
+    try { req = await decryptJSON(process.env.UZKLAUSA, await dataKey()); }
+    catch (e) { if (e.message !== "BAD_PASSWORD") throw e; req = await decryptJSON(process.env.UZKLAUSA, PASS); }
+    // Užklausą gali siųsti ir svečias — tikrinam formatą, kad niekas nepatektų į failų kelius ar URL
+    const AP = /^[A-Z]{3}$/, DT = /^\d{4}-\d{2}-\d{2}$/;
+    if (!/^[a-z0-9]{1,16}$/.test(req.id) || !Array.isArray(req.targets) || !req.targets.length || req.targets.length > 40
+        || !req.targets.every(t => AP.test(t)) || !Array.isArray(req.origins) || !req.origins.every(t => AP.test(t))
+        || !DT.test(req.start) || !DT.test(req.end)) throw new Error("Netinkama užklausa");
     await writeFile(P.req, JSON.stringify(req));
     await writeFile(P.plan, JSON.stringify({ targets: req.targets, start: req.start, end: req.end, origins: req.origins }));
     console.log(`Paieška kryptimi: ${req.targets.length} oro uostai.`);
@@ -95,23 +106,23 @@ async function po() {
   const E = createEngine(DATA);
 
   if (VEIKSMAS === "visi") {
-    await writeEnc(join(P.out, "visi.enc"), DATA);
+    await writeEnc(join(P.out, "visi.enc"), DATA, await dataKey());
     await send({ title: "✈ Plati paieška baigta", message: `${Object.keys(DATA.fares).length} maršrutų. Atidaryk programėlę → „Visur“.`,
       tags: ["airplane"], ...(APP_URL ? { click: `${APP_URL}#visur` } : {}) });
   } else if (VEIKSMAS === "kryptis") {
     const req = JSON.parse(await readFile(P.req, "utf8"));
-    await writeEnc(join(P.out, "r", `${req.id}.enc`), DATA);
+    await writeEnc(join(P.out, "r", `${req.id}.enc`), DATA, await dataKey());
     const S = { ...defaultSearch(DATA), ...req.S, only: req.targets, maxp: null };
     const rows = E.computeMulti(S);
-    await send({
+    if (!req.guest) await send({  // draugų paieškos savininkui pranešimų nesiunčia
       title: `✈ Paieška baigta: ${req.name || req.targets.join(", ")}`,
       message: rows.length ? rows.slice(0, 4).map(r => line(E, r, S)).join("\n") : "Pagal nustatymus skrydžių nerasta.",
       tags: ["mag"], ...(APP_URL ? { click: `${APP_URL}#r=${req.id}` } : {}),
     });
-    // Paliekam 20 naujausių vienkartinių rezultatų
+    // Paliekam 40 naujausių vienkartinių rezultatų (paieškos ir draugų)
     const dir = join(P.out, "r");
     const files = (await readdir(dir)).filter(f => f.endsWith(".enc")).sort((a, b) => parseInt(b, 36) - parseInt(a, 36));
-    for (const f of files.slice(20)) { await rm(join(dir, f)); DELETED.push(`r/${f}`); }
+    for (const f of files.slice(40)) { await rm(join(dir, f)); DELETED.push(`r/${f}`); }
   } else {
     await writeEnc(join(P.out, "sekami.enc"), DATA);
     const statePath = join(P.out, "state.enc");

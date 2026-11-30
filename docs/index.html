@@ -47,6 +47,8 @@ body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); }
 button, input, select { font: inherit; color: inherit; }
 .hidden { display: none !important; }
+body.guest .owner-only { display: none !important; }
+body:not(.guest) .guest-only { display: none !important; }
 .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
 
 /* viršutinė juosta */
@@ -271,7 +273,7 @@ dialog .inp { width: 100%; }
       <div class="row2">
         <div class="seg" id="mode"><button data-v="rt">Į abi puses</button><button data-v="ow">Į vieną</button></div>
         <button class="btn" id="openFilters">Filtrai<span class="cnt hidden" id="fcnt"></span></button>
-        <button class="btn" id="saveBtn" title="Išsaugoti">☆</button>
+        <button class="btn owner-only" id="saveBtn" title="Išsaugoti">☆</button>
       </div>
     </div></div>
     <div class="wrap">
@@ -285,7 +287,8 @@ dialog .inp { width: 100%; }
           <input type="hidden" id="sFrom"><input type="hidden" id="sTo">
           <button class="btn wide dest-btn" id="openCal">📅 Pasirinkti datas…</button></div>
         <div class="fld"><button class="btn primary wide" id="searchBtn">Ieškoti</button>
-          <div class="hint">Kainas renka GitHub serveris — užtrunka 2–5 min. Galima uždaryti programėlę, baigus atsiųsiu pranešimą.</div></div>
+          <div class="hint owner-only">Kainas renka GitHub serveris — užtrunka 2–5 min. Galima uždaryti programėlę, baigus atsiųsiu pranešimą.</div>
+          <div class="hint guest-only">Kainas renka serveris — užtrunka 2–5 min. Galima uždaryti programėlę: atidarius vėl, rezultatas bus „Paskutinėse paieškose“.</div></div>
         <div class="fld"><button class="btn danger wide clear-all">⟲ Išvalyti viską</button></div>
       </div>
       <!-- Visur -->
@@ -293,7 +296,7 @@ dialog .inp { width: 100%; }
         <p id="allInfo" style="margin:0 0 8px"></p>
         <div class="fld"><span class="lab">Iš kur</span><div class="cklist" id="origins2"></div></div>
         <div class="fld"><input class="inp wide" type="search" id="q" placeholder="Filtruoti: miestas, šalis"></div>
-        <div class="fld"><button class="btn wide" id="allBtn">Atnaujinti plačią paiešką (~1 val.)</button>
+        <div class="fld owner-only"><button class="btn wide" id="allBtn">Atnaujinti plačią paiešką (~1 val.)</button>
           <div class="hint">Renka kainas iš 5 oro uostų į visas kryptis 4 mėn. į priekį. Naudok retai — tai didelė apkrova.</div></div>
         <div class="fld"><button class="btn danger wide clear-all">⟲ Išvalyti filtrus</button></div>
       </div>
@@ -318,7 +321,11 @@ dialog .inp { width: 100%; }
   <section id="tab-settings" class="hidden">
     <div class="top"><div class="wrap"><div class="top-in"><h1>Nustatymai</h1></div></div></div>
     <div class="wrap page">
-      <div class="box">
+      <div class="box guest-only">
+        <h3>Svečio režimas</h3>
+        <p>Gali ieškoti skrydžių ir naudotis visais filtrais. Kainų sekimas ir pranešimai šiame režime neveikia.</p>
+      </div>
+      <div class="box owner-only">
         <h3>Pranešimai telefone (ntfy)</h3>
         <p>1. Įsidiek programėlę <b>ntfy</b> (Google Play / App Store).<br>2. Joje spausk „+“ ir įvesk temą:</p>
         <p><code id="ntfyTopic">—</code></p>
@@ -326,13 +333,30 @@ dialog .inp { width: 100%; }
           <button class="btn" id="ntfyTest">Siųsti bandomąjį pranešimą</button></div>
         <p class="hint">Išsaugotos kryptys ir sekami skrydžiai tikrinami kas 6 val. Apie sekamą skrydį pranešama, kai kaina pasikeičia bent €1.</p>
       </div>
-      <div class="box">
+      <div class="box owner-only">
         <h3>GitHub raktas</h3>
         <p id="ghStatus">Raktas nenustatytas — paieškos ir išsaugojimas neveiks.</p>
         <input class="inp" type="password" id="ghToken" placeholder="github_pat_..." style="width:100%">
         <div class="acts"><button class="btn primary" id="ghSave">Išsaugoti raktą</button><button class="btn danger" id="ghClear">Pašalinti</button></div>
         <p class="hint">Raktas saugomas tik šiame įrenginyje. Reikalingos teisės repozitorijai <code id="repoName"></code>:
           <b>Contents: Read and write</b> ir <b>Actions: Read and write</b>.</p>
+      </div>
+      <div class="box owner-only" id="guestBox">
+        <h3>Draugų prieiga</h3>
+        <div id="guestOn" class="hidden">
+          <p>Įjungta. Duok draugams nuorodą ir svečio slaptažodį:</p>
+          <p><code id="guestLink"></code><br>Slaptažodis: <code id="guestPw"></code></p>
+          <div class="acts"><button class="btn" id="guestCopy">Kopijuoti žinutę</button><button class="btn danger" id="guestOff">Išjungti</button></div>
+          <p class="hint">Draugai gali ieškoti ir matyti plačią paiešką „Visur“. Tavo išsaugotų krypčių, sekamų skrydžių ir pranešimų jie nemato, o jų paieškos tau pranešimų nesiunčia.</p>
+        </div>
+        <div id="guestOffBox">
+          <p>Draugai galės patys ieškoti skrydžių, bet ne sekti kainas. Reikia atskiro GitHub rakto, kuris gali tik paleisti paieškas:</p>
+          <p class="hint">GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token.
+            Repository access: <b>Only select repositories</b> → <code class="repoName2"></code>.
+            Permissions: <b>Actions: Read and write</b>, <b>Contents: Read-only</b>. Expiration — pvz., 1 metai.</p>
+          <input class="inp" type="password" id="guestToken" placeholder="github_pat_... (draugų raktas)" style="width:100%">
+          <div class="acts"><button class="btn primary" id="guestMake">Įjungti draugų prieigą</button></div>
+        </div>
       </div>
       <div class="box">
         <h3>Programėlė</h3>
@@ -344,7 +368,7 @@ dialog .inp { width: 100%; }
 
   <nav class="bnav">
     <button data-tab="search" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Paieška</button>
-    <button data-tab="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Išsaugota</button>
+    <button data-tab="saved" class="owner-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Išsaugota</button>
     <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Nustatymai</button>
   </nav>
 </div>
@@ -471,7 +495,8 @@ const REPO = (() => {
   return null;
 })();
 const API = () => `https://api.github.com/repos/${REPO.owner}/${REPO.repo}`;
-const ghHeaders = (extra = {}) => { const t = ls.get("sk_gh"); return { Accept: "application/vnd.github+json", ...(t ? { Authorization: `Bearer ${t}` } : {}), ...extra }; };
+const ghToken = () => GUEST ? GUEST.gh : ls.get("sk_gh");
+const ghHeaders = (extra = {}) => { const t = ghToken(); return { Accept: "application/vnd.github+json", ...(t ? { Authorization: `Bearer ${t}` } : {}), ...extra }; };
 // Failas iš šakos „duomenys“ (užšifruoti rezultatai). Grąžina tekstą arba null.
 async function dataFile(path) {
   if (!REPO) { const r = await fetch(`_data/${path}`, { cache: "no-store" }); return r.ok ? r.text() : null; }
@@ -482,12 +507,17 @@ const dataCache = new Map();
 async function loadData(path) {
   if (dataCache.has(path)) return dataCache.get(path);
   const txt = await dataFile(path); if (!txt) return null;
-  const DATA = await decryptJSON(txt, PASS);
+  // Paieškų rezultatai užšifruoti duomenų raktu (jį turi ir draugai); seni ir sekami.enc — savininko slaptažodžiu
+  const keys = [...new Set(path === "sekami.enc" ? [PASS] : [DKEY(), PASS])].filter(Boolean);
+  let DATA = null;
+  for (const k of keys) { try { DATA = await decryptJSON(txt, k); break; } catch (e) { if (e.message !== "BAD_PASSWORD" || k === keys.at(-1)) throw e; } }
   const v = { DATA, E: createEngine(DATA) }; dataCache.set(path, v); return v;
 }
 
 // ---------- būsena ----------
 let PASS = null, STORE = { settings: {}, directions: [], tracked: [] }, STORE_SHA = null;
+let GUEST = null;         // svečio režimas: { dataKey, gh }
+const DKEY = () => GUEST ? GUEST.dataKey : (STORE.settings.dataKey || PASS);
 let VIEW = ls.get("sk_view") || "dir";
 let CUR = null;           // { DATA, E, label, path } — šiuo metu rodomi duomenys
 let S = null;             // filtrai
@@ -508,9 +538,26 @@ async function loadStore() {
   STORE = await decryptJSON(text, PASS);
   STORE.settings ||= {}; STORE.directions ||= []; STORE.tracked ||= [];
 }
+// Svečio prieiga: docs/svecias.enc (užšifruota svečio slaptažodžiu) — duomenų raktas ir paieškų raktas
+async function loadGuest(pass) {
+  let text = null;
+  if (REPO) {
+    const r = await fetch(`${API()}/contents/docs/svecias.enc?ref=main&t=${Date.now()}`, { headers: { Accept: "application/vnd.github.raw" }, cache: "no-store" });
+    if (r.ok) text = await r.text(); else if (r.status === 404) return null;
+  }
+  if (!text) { const r = await fetch("svecias.enc", { cache: "no-store" }); if (r.ok) text = await r.text(); }
+  if (!text) return null;
+  try { return await decryptJSON(text, pass); } catch (e) { if (e.message === "BAD_PASSWORD") return null; throw e; }
+}
 async function unlock(pass) {
-  PASS = pass;
-  try { await loadStore(); } catch (e) { PASS = null; throw e; }
+  PASS = pass; GUEST = null;
+  try { await loadStore(); } catch (e) {
+    if (e.message !== "BAD_PASSWORD") { PASS = null; throw e; }
+    const g = await loadGuest(pass).catch(() => null);
+    if (!g || !g.dataKey || !g.gh) { PASS = null; throw e; }
+    GUEST = g; STORE = { settings: {}, directions: [], tracked: [] };
+  }
+  document.body.classList.toggle("guest", !!GUEST);
   S = { ...defaultSearch({ origins: ORIGINS, transfers: true }), ...ls.json("sk_filters", {}) };
   S.origins = (S.origins || ORIGINS).filter(o => ORIGINS.includes(o)); if (!S.origins.length) S.origins = [...ORIGINS];
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
@@ -539,6 +586,7 @@ $("loginForm").addEventListener("submit", async ev => {
 })();
 
 async function saveStore(msg) {
+  if (GUEST) return false;
   if (!REPO || !ls.get("sk_gh")) { toast("Pirma nustatymuose įvesk GitHub raktą."); showTab("settings"); return false; }
   const body = { message: msg, content: btoa(await encryptJSON(STORE, PASS)), ...(STORE_SHA ? { sha: STORE_SHA } : {}) };
   const r = await fetch(`${API()}/contents/docs/paieskos.enc`, { method: "PUT", headers: ghHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(body) });
@@ -548,10 +596,13 @@ async function saveStore(msg) {
   return true;
 }
 async function dispatch(veiksmas, id, uzklausa) {
-  if (!REPO || !ls.get("sk_gh")) { toast("Pirma nustatymuose įvesk GitHub raktą."); showTab("settings"); return false; }
+  if (!REPO || !ghToken()) {
+    if (GUEST) { toast("Paieška šiuo metu neprieinama — parašyk programėlės savininkui."); return false; } toast("Pirma nustatymuose įvesk GitHub raktą."); showTab("settings"); return false; }
   const r = await fetch(`${API()}/actions/workflows/tikrinti.yml/dispatches`, { method: "POST", headers: ghHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ ref: "main", inputs: { veiksmas, id, uzklausa } }) });
-  if (r.status === 403 || r.status === 404) { toast("Raktui trūksta teisės „Actions: Read and write“."); showTab("settings"); return false; }
+  if (r.status === 401 || r.status === 403 || r.status === 404) {
+    if (GUEST) { toast("Paieškos raktas nebegalioja — parašyk programėlės savininkui.", 6000); return false; }
+    toast("Raktui trūksta teisės „Actions: Read and write“."); showTab("settings"); return false; }
   if (!r.ok) { toast(`Nepavyko paleisti paieškos (GitHub ${r.status}).`); return false; }
   return true;
 }
@@ -833,8 +884,8 @@ $("searchBtn").onclick = async () => {
   const id = Date.now().toString(36);
   const names = TARGETS.map(t => t.n), name = names.length > 3 ? `${names.slice(0, 3).join(", ")} +${names.length - 3}` : names.join(", ");
   const start = $("sFrom").value, end = $("sTo").value;
-  const req = { id, name, targets: codes, start, end, origins: S.origins, S: cleanS() };
-  if (!(await dispatch("kryptis", id, await encryptJSON(req, PASS)))) return;
+  const req = { id, name, targets: codes, start, end, origins: S.origins, S: cleanS(), ...(GUEST ? { guest: 1 } : {}) };
+  if (!(await dispatch("kryptis", id, await encryptJSON(req, DKEY())))) return;
   const recent = ls.json("sk_recent", []).filter(r => r.id !== id);
   recent.unshift({ id, name, targets: codes, start, end, at: new Date().toISOString().slice(0, 16), S: cleanS() });
   ls.set("sk_recent", JSON.stringify(recent.slice(0, 10)));
@@ -1202,9 +1253,10 @@ function pickHTML(a, cs) {
   }
   const t = trackFromPick(a, cs), on = STORE.tracked.some(x => sig(x) === sig(t));
   return h + `<div class="hint">Kainos be registruoto bagažo, gali būti pasikeitusios.${multi ? " Persėdimai — atskiri bilietai: vėluojant į antrą skrydį nespėjus, avialinija neatlygins." : ""}</div>
-    <div style="margin-top:10px"><button class="btn ${on ? "" : "primary"}" data-track ${on ? "disabled" : ""}>${on ? "🔔 Šios kelionės kaina jau sekama" : "🔔 Sekti šios kelionės kainą"}</button></div>`;
+    <div style="margin-top:10px" class="owner-only"><button class="btn ${on ? "" : "primary"}" data-track ${on ? "disabled" : ""}>${on ? "🔔 Šios kelionės kaina jau sekama" : "🔔 Sekti šios kelionės kainą"}</button></div>`;
 }
 async function trackPick(a, cs, card) {
+  if (GUEST) return;
   const t = trackFromPick(a, cs);
   if (STORE.tracked.some(x => sig(x) === sig(t))) { toast("Ši kelionė jau sekama."); return; }
   STORE.tracked.push(t);
@@ -1342,6 +1394,7 @@ function toggleSheet(on) {
   document.body.style.overflow = on ? "hidden" : "";
 }
 function showTab(t) {
+  if (GUEST && t === "saved") t = "search";
   for (const x of ["search", "saved", "settings"]) $("tab-" + x).classList.toggle("hidden", x !== t);
   document.querySelectorAll(".bnav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   if (t === "saved") renderSaved();
@@ -1352,6 +1405,7 @@ function showTab(t) {
 
 // ---------- išsaugojimas: kryptis ----------
 function openSaveDialog() {
+  if (GUEST) return;
   if (VIEW !== "dir" || !CUR) { toast("Išsaugoti galima paiešką kryptimi — pirma paspausk „Ieškoti“."); return; }
   $("sName").value = CUR.label;
   $("sMax").value = S.maxp ?? (rows[0] ? Math.ceil(rows[0].best.total) + 10 : "");
@@ -1444,6 +1498,7 @@ async function openDirection(d) {
 async function openFromHash() {
   const h = location.hash; if (!h) return;
   history.replaceState(null, "", location.pathname);
+  if (GUEST && (h === "#saved" || h.startsWith("#d="))) return;
   if (h === "#saved") return showTab("saved");
   if (h === "#visur") return setView("all");
   let m = h.match(/^#r=(\w+)/); if (m) { await setView("dir", "skip"); return openResult(m[1]); }
@@ -1457,6 +1512,7 @@ function renderSettings() {
   $("ntfyTopic").textContent = topic || "— (nenustatyta)";
   $("ntfyLink").href = topic ? `https://ntfy.sh/${topic}` : "https://ntfy.sh/";
   $("repoName").textContent = REPO ? `${REPO.owner}/${REPO.repo}` : "(nežinoma)";
+  renderGuest();
   $("ghStatus").innerHTML = ls.get("sk_gh") ? `<span class="ok">Raktas nustatytas.</span>` : "Raktas nenustatytas — paieškos ir išsaugojimas neveiks.";
 }
 $("ghSave").onclick = async () => {
@@ -1469,6 +1525,58 @@ $("ghSave").onclick = async () => {
   ls.set("sk_gh", t); $("ghToken").value = ""; renderSettings(); toast("Raktas išsaugotas.");
 };
 $("ghClear").onclick = () => { ls.set("sk_gh", null); renderSettings(); };
+
+// ---------- draugų prieiga ----------
+const APP_LINK = () => REPO ? `https://${REPO.owner}.github.io/${REPO.repo}/` : location.href.split("#")[0];
+function renderGuest() {
+  const on = !!STORE.settings.guestPw;
+  $("guestOn").classList.toggle("hidden", !on); $("guestOffBox").classList.toggle("hidden", on);
+  $("guestLink").textContent = APP_LINK(); $("guestPw").textContent = STORE.settings.guestPw || "";
+  document.querySelectorAll(".repoName2").forEach(e => e.textContent = REPO ? `${REPO.owner}/${REPO.repo}` : "");
+}
+const randWord = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]; };
+function makeGuestPw() {
+  const W = ["kelione", "saule", "jura", "kalnas", "lektuvas", "pajuris", "sala", "vasara", "palme", "bangos", "debesis", "smelis"];
+  return `${W[randWord() % W.length]}-${W[randWord() % W.length]}-${1000 + randWord() % 9000}`;
+}
+async function ghFileSha(path) {
+  const r = await fetch(`${API()}/contents/${path}?ref=main&t=${Date.now()}`, { headers: ghHeaders(), cache: "no-store" });
+  return r.ok ? (await r.json()).sha : null;
+}
+$("guestMake").onclick = async () => {
+  const gh = $("guestToken").value.trim();
+  if (!gh) { toast("Įklijuok draugų raktą."); return; }
+  if (!REPO || !ls.get("sk_gh")) { toast("Pirma išsaugok savo GitHub raktą."); return; }
+  if (gh === ls.get("sk_gh")) { toast("Tai tavo raktas — draugams sukurk atskirą, tik su Actions teise."); return; }
+  const t = await fetch(`${API()}/actions/workflows`, { headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${gh}` } });
+  if (!t.ok) { toast(`Draugų raktas netinka (GitHub ${t.status}). Patikrink repozitoriją ir Actions teisę.`, 6000); return; }
+  const repoInfo = await fetch(`${API()}`, { headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${gh}` } }).then(r => r.json()).catch(() => ({}));
+  if (repoInfo.permissions && repoInfo.permissions.push) { toast("Šis raktas turi rašymo teisę į kodą — draugams sukurk raktą tik su Actions ir Contents: Read-only.", 7000); return; }
+  const oldS = { ...STORE.settings };
+  if (!STORE.settings.dataKey) { const b = new Uint8Array(24); crypto.getRandomValues(b); STORE.settings.dataKey = btoa(String.fromCharCode(...b)); }
+  STORE.settings.guestPw = makeGuestPw();
+  const body = { message: "Draugų prieiga", content: btoa(await encryptJSON({ dataKey: STORE.settings.dataKey, gh }, STORE.settings.guestPw)) };
+  const sha = await ghFileSha("docs/svecias.enc"); if (sha) body.sha = sha;
+  const r = await fetch(`${API()}/contents/docs/svecias.enc`, { method: "PUT", headers: ghHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(body) });
+  if (!r.ok) { STORE.settings = oldS; toast(`Nepavyko įjungti (GitHub ${r.status}).`); return; }
+  if (!(await saveStore("Draugų prieiga"))) { STORE.settings = oldS; toast("Nepavyko išsaugoti nustatymų."); return; }
+  $("guestToken").value = ""; renderGuest(); toast("Draugų prieiga įjungta.");
+};
+$("guestCopy").onclick = async () => {
+  const msg = `Pigių skrydžių paieška: ${APP_LINK()}\nSlaptažodis: ${STORE.settings.guestPw}`;
+  try { await navigator.clipboard.writeText(msg); toast("Nukopijuota."); } catch { prompt("Nukopijuok:", msg); }
+};
+$("guestOff").onclick = async () => {
+  if (!confirm("Išjungti draugų prieigą? Draugai nebegalės prisijungti.\n\nPatartina GitHub nustatymuose ištrinti ir draugų raktą.")) return;
+  const sha = await ghFileSha("docs/svecias.enc");
+  if (sha) {
+    const r = await fetch(`${API()}/contents/docs/svecias.enc`, { method: "DELETE", headers: ghHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ message: "Draugų prieiga išjungta", sha }) });
+    if (!r.ok) { toast(`Nepavyko išjungti (GitHub ${r.status}).`); return; }
+  }
+  const old = STORE.settings.guestPw; delete STORE.settings.guestPw;
+  if (!(await saveStore("Draugų prieiga išjungta"))) STORE.settings.guestPw = old;
+  renderGuest(); toast("Draugų prieiga išjungta.");
+};
 $("ntfyTest").onclick = async () => {
   const topic = STORE.settings.ntfy; if (!topic) { toast("Tema nenustatyta."); return; }
   const r = await fetch("https://ntfy.sh/", { method: "POST", body: JSON.stringify({ topic, title: "✈ Bandomasis pranešimas", message: "Pranešimai veikia.", tags: ["airplane"] }) });
